@@ -7,8 +7,19 @@ type Listener = (on: boolean) => void;
 type Speech = { onWord?: (end: number) => void; onEnd?: () => void };
 
 const KEY = "voice";
-const PITCH = 0.35;
 const RATE = 0.95;
+
+// iPadOS reports itself as a Mac, so a Mac with a touch screen counts too.
+const isApple = () =>
+  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+// Apple's speech engine cannot go below 0.5 and crackles under it, worst at the falling end of a sentence.
+const pitch = () => (isApple() ? 0.5 : 0.35);
+
+// Effect voices that ship on Apple devices. They are hoarse or sing on purpose, so skip them.
+const NOVELTY = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Deranged|Good News|Hysterical|Jester|Organ|Pipe Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox)\b/i;
+const PREFERRED = /^(Samantha|Daniel|Alex|Karen|Moira|Google US English|Microsoft (Guy|David|Mark))/i;
 
 let enabled = true;
 let unlocked = false;
@@ -22,8 +33,15 @@ const supported = () => typeof window !== "undefined" && "speechSynthesis" in wi
 // A clear English voice, preferring one installed on the device: those follow the pitch setting and report word timing.
 function pickVoice() {
   const voices = window.speechSynthesis.getVoices();
-  const english = voices.filter((v) => v.lang.toLowerCase().startsWith("en"));
-  chosen = english.find((v) => v.localService) ?? english[0] ?? voices[0] ?? null;
+  const english = voices.filter((v) => v.lang.toLowerCase().startsWith("en") && !NOVELTY.test(v.name));
+  const local = english.filter((v) => v.localService);
+  chosen =
+    local.find((v) => PREFERRED.test(v.name)) ??
+    local.find((v) => v.default) ??
+    local[0] ??
+    english[0] ??
+    voices[0] ??
+    null;
 }
 
 function blip(high = false) {
@@ -132,7 +150,7 @@ export const voice = {
     const u = new SpeechSynthesisUtterance(text);
     if (chosen) u.voice = chosen;
     u.lang = chosen?.lang ?? "en-US";
-    u.pitch = PITCH;
+    u.pitch = pitch();
     u.rate = RATE;
     u.onstart = () => blip(true);
     u.onboundary = (e) => {
