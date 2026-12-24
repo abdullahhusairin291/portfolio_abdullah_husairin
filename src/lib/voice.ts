@@ -19,7 +19,20 @@ const pitch = () => (isApple() ? 1 : 0.35);
 
 // Effect voices that ship on Apple devices. They are hoarse or sing on purpose, so skip them.
 const NOVELTY = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Deranged|Good News|Hysterical|Jester|Organ|Pipe Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox)\b/i;
-const PREFERRED = /^(Samantha|Daniel|Alex|Karen|Moira|Google US English|Microsoft (Guy|David|Mark))/i;
+// Best first, so every device of a kind picks the same voice. Apple's Premium and Enhanced downloads beat the standard one.
+const PREFERRED = ["Samantha", "Daniel", "Karen", "Moira", "Alex", "Microsoft Guy", "Microsoft David", "Microsoft Mark"];
+const QUALITY = ["(Premium)", "(Enhanced)", ""];
+
+function best(voices: SpeechSynthesisVoice[]) {
+  for (const name of PREFERRED) {
+    const matches = voices.filter((v) => v.name.startsWith(name));
+    for (const q of QUALITY) {
+      const hit = matches.find((v) => v.name.includes(q));
+      if (hit) return hit;
+    }
+  }
+  return undefined;
+}
 
 let enabled = true;
 let unlocked = false;
@@ -36,7 +49,7 @@ function pickVoice() {
   const english = voices.filter((v) => v.lang.toLowerCase().startsWith("en") && !NOVELTY.test(v.name));
   const local = english.filter((v) => v.localService);
   chosen =
-    local.find((v) => PREFERRED.test(v.name)) ??
+    best(local) ??
     local.find((v) => v.default) ??
     local[0] ??
     english[0] ??

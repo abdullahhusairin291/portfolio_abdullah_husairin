@@ -29,7 +29,17 @@
     { label: "D. Pitch 0.5, kecepatan 0.95, dengan blip (seperti situs sekarang)", pitch: 0.5, rate: 0.95, blip: true },
   ];
   const NOVELTY = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Deranged|Good News|Hysterical|Jester|Organ|Pipe Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox)\b/i;
-  const PREFERRED = /^(Samantha|Daniel|Alex|Karen|Moira)/i;
+  const PREFERRED = ["Samantha", "Daniel", "Karen", "Moira", "Alex", "Microsoft Guy", "Microsoft David", "Microsoft Mark"];
+  const QUALITY = ["(Premium)", "(Enhanced)", ""];
+  function best(voices) {
+    for (const name of PREFERRED) {
+      const matches = voices.filter((v) => v.name.startsWith(name));
+      for (const q of QUALITY) {
+        const hit = matches.find((v) => v.name.includes(q));
+        if (hit) return hit;
+      }
+    }
+  }
   const info = document.getElementById("info");
   let audio = null;
 
@@ -37,7 +47,7 @@
     const voices = speechSynthesis.getVoices();
     const en = voices.filter((v) => v.lang.toLowerCase().startsWith("en") && !NOVELTY.test(v.name));
     const local = en.filter((v) => v.localService);
-    return local.find((v) => PREFERRED.test(v.name)) || local.find((v) => v.default) || local[0] || en[0] || null;
+    return best(local) || local.find((v) => v.default) || local[0] || en[0] || null;
   }
 
   function blip() {
