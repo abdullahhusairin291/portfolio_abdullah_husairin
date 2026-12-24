@@ -91,6 +91,30 @@ html.motion:not(.reveal-done) [data-reveal="load"] {
   visibility: hidden;
 }
 
+/* Phone menu: drops in a few pixels from the header and fades, so it reads as coming from the Menu button.
+   Visibility waits for the fade to finish on close, then hides the panel from taps and screen readers. */
+.menu-panel {
+  opacity: 0;
+  transform: translateY(-12px);
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 200ms ease-in,
+    transform 200ms ease-in,
+    visibility 0s linear 200ms;
+}
+
+.menu-panel[data-open="true"] {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    opacity 240ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    visibility 0s;
+}
+
 /* No scrolling behind the splash screen. */
 html.splash {
   overflow: hidden;
@@ -112,5 +136,10 @@ html.lenis body {
   *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+
+  .menu-panel {
+    transition-delay: 0s !important;
+    transform: none;
   }
 }

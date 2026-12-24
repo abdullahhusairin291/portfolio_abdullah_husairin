@@ -157,8 +157,9 @@ export default function Header() {
         role="dialog"
         aria-modal="true"
         aria-label="Menu"
-        hidden={!open}
-        className="fixed inset-0 z-50 flex flex-col bg-paper px-5 pb-10 sm:px-8"
+        data-open={open}
+        inert={!open}
+        className="menu-panel fixed inset-0 z-50 flex flex-col bg-paper px-5 pb-10 sm:px-8 lg:hidden"
       >
         <div className="flex h-16 items-center justify-between">
           <span className="font-display text-base text-ink">
