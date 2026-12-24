@@ -1,6 +1,6 @@
 // The robot's voice: the browser's own speech synthesis, pitched down, with a short electronic
 // blip on every word. Browsers only allow sound after the visitor has clicked, tapped or pressed a key,
-// so nothing speaks before that (the splash screen asks for the click). The header's Voice button
+// so nothing speaks before that (the splash screen's Start button is that press). The header's Voice button
 // turns it off, and the choice is remembered.
 
 type Listener = (on: boolean) => void;
@@ -41,7 +41,32 @@ function blip(high = false) {
   osc.stop(t + 0.07);
 }
 
+// One square-wave note with a fast attack and decay; `to` slides the pitch while it plays.
+function tone(at: number, freq: number, length: number, volume: number, to?: number) {
+  if (!audio) return;
+  const t = audio.currentTime + at;
+  const osc = audio.createOscillator();
+  const gain = audio.createGain();
+  osc.type = "square";
+  osc.frequency.setValueAtTime(freq, t);
+  if (to) osc.frequency.exponentialRampToValueAtTime(to, t + length);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(volume, t + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
+  osc.connect(gain).connect(audio.destination);
+  osc.start(t);
+  osc.stop(t + length + 0.02);
+}
+
 export const voice = {
+  // The robot powering on: a rising run of beeps, then a short upward sweep. Played by the splash's Start button.
+  powerUp() {
+    if (!audio || !enabled) return;
+    void audio.resume();
+    [392, 523, 659, 784].forEach((f, i) => tone(i * 0.075, f, 0.07, 0.04));
+    tone(0.32, 520, 0.28, 0.035, 1560);
+    tone(0.62, 1568, 0.09, 0.03);
+  },
   init() {
     if (!supported()) return;
     enabled = localStorage.getItem(KEY) !== "off";

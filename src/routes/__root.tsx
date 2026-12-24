@@ -23,7 +23,7 @@ declare global {
 
 // Runs before paint: picks the stored theme or the OS one, flags motion so the hero can wait for its reveal,
 // and turns the splash screen on. The timeouts lift the splash and show the hero text even if the app script never runs.
-const INIT_SCRIPT = `(function(){try{var d=document.documentElement;var s=localStorage.getItem('theme');var t=(s==='light'||s==='dark')?s:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');d.classList.remove('light','dark');d.classList.add(t);d.style.colorScheme=t;if(!matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('motion','splash');setTimeout(function(){d.classList.remove('splash');d.classList.add('reveal-done')},6000)}}catch(e){}})();`;
+const INIT_SCRIPT = `(function(){try{var d=document.documentElement;var s=localStorage.getItem('theme');var t=(s==='light'||s==='dark')?s:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');d.classList.remove('light','dark');d.classList.add(t);d.style.colorScheme=t;if(!matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('motion','splash');setTimeout(function(){if(window.__splashAlive)return;d.classList.remove('splash');d.classList.add('reveal-done')},6000)}}catch(e){}})();`;
 
 export const Route = createRootRoute({
   head: () => ({

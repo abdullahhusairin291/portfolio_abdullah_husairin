@@ -4,6 +4,8 @@
 declare global {
   interface Window {
     __splashDone?: boolean;
+    // Set once the splash screen's script runs; the init script's failsafe then leaves it alone.
+    __splashAlive?: boolean;
   }
 }
 

@@ -1,27 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
-import { clients, profile, projects, stack } from "#/data/portfolio";
+import { profile } from "#/data/portfolio";
 import { frontView, heads } from "./scene/robots";
 import { finishSplash, splashDone } from "#/lib/splash";
+import { voice } from "#/lib/voice";
 
 // The intro robot seen from the front, the same head the 3D scene builds next.
 const FACE = frontView(heads[0]);
 const COLS = FACE[0].length;
 
-// What the robot "loads" while booting. Real counts from the page's content.
-const BOOT = [
-  ["heads", String(heads.length)],
-  ["projects", String(projects.length)],
-  ["clients", String(clients.length)],
-  ["tools", String(stack.length)],
-];
+// The loading bar is a row of squares, like the robot it sits under.
+const SEGMENTS = 20;
 
 const SPACING = 28;
 
 // Shown on each visit before the page. Behind the robot, a field of squares pulses outward
-// from it in waves. The robot assembles from squares, its eyes light up and blink, a short boot log
-// counts what the page holds, then the screen slides away while the 3D cubes fly in.
-// A click or any key enters at once; that first click is also what lets the robot speak.
+// from it in waves. The robot assembles from squares while a loading bar of squares and a percentage
+// count to 100, its eyes light up and blink, then a Start button appears. Pressing it plays a short
+// power-up beep and slides the screen away while the 3D cubes fly in. Browsers only allow sound after a click, tap or key press, so that press is also
+// what lets the robot speak its first line out loud.
 // It only renders when the init script in __root marked <html> with `splash`
 // (scripts on, no reduced-motion preference), so it never hides the page without JavaScript.
 export function SplashScreen() {
@@ -29,7 +26,10 @@ export function SplashScreen() {
   const field = useRef<HTMLCanvasElement>(null);
   const face = useRef<HTMLDivElement>(null);
   const count = useRef<HTMLSpanElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const start = useRef<HTMLButtonElement>(null);
   const [gone, setGone] = useState(false);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const el = root.current;
@@ -38,6 +38,8 @@ export function SplashScreen() {
       setGone(true);
       return;
     }
+    // Tells the init script's failsafe that the app is running, so it leaves the splash waiting for Start.
+    window.__splashAlive = true;
 
     // Background field: a grid of small squares; rings of light run out from the robot.
     const ctx2d = canvas.getContext("2d");
@@ -83,8 +85,13 @@ export function SplashScreen() {
 
     const html = document.documentElement;
     let fontsReady = false;
-    let waiting = false;
+    let booted = false;
     let tl: gsap.core.Timeline | undefined;
+
+    // Start shows once the boot animation has run and the fonts have loaded, so the page behind is final.
+    const offer = () => {
+      if (booted && fontsReady) setReady(true);
+    };
 
     const done = () => {
       cancelAnimationFrame(frame);
@@ -97,8 +104,9 @@ export function SplashScreen() {
     const ctx = gsap.context(() => {
       const cells = el.querySelectorAll<HTMLElement>("[data-cell]");
       const lights = el.querySelectorAll<HTMLElement>("[data-light]");
-      const lines = el.querySelectorAll<HTMLElement>("[data-boot]");
+      const segments = bar.current ? [...bar.current.children] : [];
       const progress = { v: 0 };
+      let lit = -1;
 
       tl = gsap.timeline();
       tl.fromTo(cells, { scale: 0 }, { scale: 1, duration: 0.32, ease: "back.out(2.2)", stagger: { each: 0.004, from: "random" } }, 0);
@@ -109,68 +117,76 @@ export function SplashScreen() {
         ease: "power1.inOut",
         onUpdate: () => {
           if (count.current) count.current.textContent = String(Math.round(progress.v)).padStart(3, "0");
+          // Light whole squares only, so the bar steps like a pixel display.
+          const on = Math.floor((progress.v / 100) * SEGMENTS);
+          if (on !== lit) {
+            lit = on;
+            segments.forEach((seg, i) => seg.classList.toggle("bg-ink", i < on));
+          }
         },
       }, 0)
-        .fromTo(lines, { autoAlpha: 0, x: -8 }, { autoAlpha: 1, x: 0, duration: 0.2, stagger: (build + 0.2) / lines.length }, 0.1)
         .fromTo(wave, { strength: 0.35 }, { strength: 1, duration: build, ease: "power1.in" }, 0)
         .fromTo(lights, { opacity: 0 }, { opacity: 1, duration: 0.12, stagger: 0.03 }, build + 0.25)
         .to(lights, { scaleY: 0.15, duration: 0.07, yoyo: true, repeat: 1, ease: "power1.inOut" }, "+=0.25")
-        .fromTo(face.current, { y: 0 }, { y: -6, duration: 0.5, yoyo: true, repeat: -1, ease: "sine.inOut" }, build)
-        .addLabel("exit", "+=0.25")
+        // The timeline stops here until Start is pressed; the exit tween sits just after it.
         .add(() => {
-          if (!fontsReady) {
-            waiting = true;
-            tl?.pause();
-          }
-        }, "exit")
-        .add(finishSplash, "exit")
+          tl?.pause();
+          booted = true;
+          offer();
+        }, "+=0.25")
+        .addLabel("exit", "+=0.01")
         .to(el, { yPercent: -100, duration: 0.8, ease: "expo.inOut", onComplete: done }, "exit");
+      // The robot hovers on its own tween, so it keeps moving while the timeline waits for Start.
+      gsap.fromTo(face.current, { y: 0 }, { y: -6, duration: 0.5, yoyo: true, repeat: -1, ease: "sine.inOut", delay: build });
     }, el);
 
-    const ready = () => {
+    const fontsLoaded = () => {
       if (fontsReady) return;
       fontsReady = true;
-      if (waiting) tl?.play();
+      offer();
     };
-    document.fonts.ready.then(ready);
-    const failsafe = window.setTimeout(ready, 2500);
+    document.fonts.ready.then(fontsLoaded);
+    const failsafe = window.setTimeout(fontsLoaded, 2500);
 
-    const skip = () => {
-      if (!tl) return;
-      fontsReady = true;
+    // The click (or Enter/Space on the focused button) is the user gesture that unlocks sound.
+    const enter = () => {
+      if (!tl || window.__splashDone) return;
+      voice.powerUp();
       finishSplash();
-      if (tl.time() < tl.labels.exit) tl.seek("exit", false);
-      tl.play();
+      tl.play("exit");
     };
-    window.addEventListener("keydown", skip, { once: true });
-    el.addEventListener("pointerdown", skip, { once: true });
+    const button = start.current;
+    button?.addEventListener("click", enter);
 
     return () => {
       ctx.revert();
       cancelAnimationFrame(frame);
       window.clearTimeout(failsafe);
-      window.removeEventListener("keydown", skip);
-      el.removeEventListener("pointerdown", skip);
+      button?.removeEventListener("click", enter);
     };
   }, []);
+
+  // Keyboard users can press Enter right away; the button is the only control on screen.
+  useEffect(() => {
+    if (ready) start.current?.focus({ preventScroll: true });
+  }, [ready]);
 
   if (gone) return null;
 
   return (
     <div
       ref={root}
-      aria-hidden="true"
-      className="fixed inset-0 z-100 hidden cursor-pointer flex-col overflow-hidden bg-paper px-5 py-6 text-ink sm:px-8 [html.splash_&]:flex"
+      className="fixed inset-0 z-100 hidden flex-col overflow-hidden bg-paper px-5 py-6 text-ink sm:px-8 [html.splash_&]:flex"
     >
-      <canvas ref={field} className="absolute inset-0 h-full w-full" />
+      <canvas ref={field} aria-hidden="true" className="absolute inset-0 h-full w-full" />
 
-      <div className="relative flex flex-1 flex-col items-center justify-center gap-8">
+      <div className="relative flex flex-1 flex-col items-center justify-center gap-6 sm:gap-8">
         {/* A paper plate behind the robot keeps it clear of the pulsing field. */}
-        <div className="bg-paper p-4">
+        <div aria-hidden="true" className="bg-paper p-4">
           <div
             ref={face}
             className="grid gap-0.5"
-            style={{ gridTemplateColumns: `repeat(${COLS}, var(--c))`, ["--c" as string]: "clamp(9px, 2.4vw, 15px)" }}
+            style={{ gridTemplateColumns: `repeat(${COLS}, var(--c))`, ["--c" as string]: "clamp(7px, min(2.4vw, 2.1vh), 15px)" }}
           >
             {FACE.flatMap((row, y) =>
               [...row].map((ch, x) =>
@@ -186,30 +202,36 @@ export function SplashScreen() {
           </div>
         </div>
 
-        <div className="w-56 bg-paper px-4 py-3 font-mono text-sm">
+        <div aria-hidden="true" className="w-64 bg-paper px-3 py-3 font-mono text-sm">
           <p className="flex justify-between text-ink">
-            <span>Booting</span>
+            <span>Loading</span>
             <span>
               <span ref={count}>000</span>%
             </span>
           </p>
-          <ul className="mt-2 space-y-0.5 text-muted">
-            {BOOT.map(([k, v]) => (
-              <li key={k} data-boot className="invisible flex justify-between">
-                <span>{k}</span>
-                <span className="text-ink">{v}</span>
-              </li>
+          <div ref={bar} className="mt-2 grid grid-cols-20 gap-0.5 border border-ink p-0.5">
+            {Array.from({ length: SEGMENTS }, (_, i) => (
+              <span key={i} className="aspect-square" />
             ))}
-          </ul>
+          </div>
         </div>
+
+        {/* Reserves its space from the start, so the robot does not jump when it appears. */}
+        <button
+          ref={start}
+          type="button"
+          disabled={!ready}
+          className={`inline-flex min-h-12 min-w-40 items-center justify-center rounded-xs bg-signal px-8 text-base font-semibold text-on-signal transition-[opacity,translate,background-color] duration-300 hover:bg-ink hover:text-paper active:translate-y-px ${
+            ready ? "opacity-100" : "pointer-events-none translate-y-2 opacity-0"
+          }`}
+        >
+          Start
+        </button>
       </div>
 
-      <div className="relative flex items-end justify-between gap-4 font-mono text-sm">
+      <div aria-hidden="true" className="relative flex items-end justify-between gap-4 font-mono text-sm">
         <span className="bg-paper text-ink">{profile.name}</span>
-        <span className="bg-paper text-muted">
-          <span className="pointer-coarse:hidden">Click or press any key to enter, with sound</span>
-          <span className="pointer-fine:hidden">Tap to enter, with sound</span>
-        </span>
+        <span className="bg-paper text-muted">Starts with sound</span>
       </div>
     </div>
   );

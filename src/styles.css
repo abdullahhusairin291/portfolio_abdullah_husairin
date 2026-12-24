@@ -86,7 +86,7 @@
   flex-shrink: 0;
 }
 
-/* Hero lines stay hidden until GSAP reveals them; the inline script in __root shows them after 6s as a failsafe. */
+/* Hero lines stay hidden until GSAP reveals them; if the app script never runs, the inline script in __root shows them after 6s. */
 html.motion:not(.reveal-done) [data-reveal="load"] {
   visibility: hidden;
 }
