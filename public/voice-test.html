@@ -16,6 +16,9 @@
 <p>Tekan satu per satu, tunggu sampai selesai, lalu catat mana yang kata terakhirnya ditarik panjang.</p>
 <div id="buttons"></div>
 <p id="info"></p>
+<h2>Pilih suara</h2>
+<p>Semua dengan pitch 1, kecepatan 1, tanpa blip. Cari yang paling bersih di akhir kalimat.</p>
+<div id="voices"></div>
 <script>
   // Temporary page to find what stretches the last word on iPhone. Delete after testing.
   const TEXT = "Hello, welcome to Abdullah Husairin portfolio. Scroll down for more.";
@@ -56,7 +59,7 @@
     speechSynthesis.cancel();
     if (audio) { audio.close(); audio = null; }
     if (test.blip) { audio = new AudioContext(); audio.resume(); }
-    const voice = pickVoice();
+    const voice = test.voice || pickVoice();
     const u = new SpeechSynthesisUtterance(TEXT);
     if (voice) { u.voice = voice; u.lang = voice.lang; }
     u.pitch = test.pitch;
@@ -74,8 +77,19 @@
     b.addEventListener("click", () => run(t));
     box.appendChild(b);
   });
-  speechSynthesis.getVoices();
-  speechSynthesis.addEventListener("voiceschanged", () => {});
+  const voiceBox = document.getElementById("voices");
+  function listVoices() {
+    const voices = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith("en") && !NOVELTY.test(v.name));
+    voiceBox.innerHTML = "";
+    voices.forEach((v) => {
+      const b = document.createElement("button");
+      b.textContent = v.name + " (" + v.lang + ")" + (v.localService ? "" : ", online");
+      b.addEventListener("click", () => run({ label: v.name, pitch: 1, rate: 1, blip: false, voice: v }));
+      voiceBox.appendChild(b);
+    });
+  }
+  listVoices();
+  speechSynthesis.addEventListener("voiceschanged", listVoices);
 </script>
 </body>
 </html>

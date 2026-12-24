@@ -14,8 +14,8 @@ const isApple = () =>
   /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
-// Apple's speech engine cannot go below 0.5 and crackles under it, worst at the falling end of a sentence.
-const pitch = () => (isApple() ? 0.5 : 0.35);
+// Apple's speech engine stretches and crackles the last word whenever the pitch is lowered, so iPhone and iPad keep it normal.
+const pitch = () => (isApple() ? 1 : 0.35);
 
 // Effect voices that ship on Apple devices. They are hoarse or sing on purpose, so skip them.
 const NOVELTY = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Deranged|Good News|Hysterical|Jester|Organ|Pipe Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox)\b/i;
