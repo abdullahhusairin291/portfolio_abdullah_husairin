@@ -29,7 +29,7 @@ Single-page portfolio for Abdullah Husairin, fullstack web developer. TanStack S
 | `src/lib/reveal.ts` | Line reveals for any element with `data-reveal="load"` or `data-reveal="scroll"`. |
 | `src/lib/scene-store.ts` | Pause state shared by the header button and the scene. |
 | `src/lib/robot-store.ts` | The robot's screen position (written by the scene every frame) and whether it is talking (written by the bubble). |
-| `src/lib/voice.ts` | The robot's voice: speech synthesis settings, word blips, the click that unlocks sound, the on/off setting. |
+| `src/lib/voice.ts` | The robot's voice: speech synthesis settings, word blips, the tap, click or key press that unlocks sound, the on/off setting. |
 | `src/lib/splash.ts` | `afterSplash(cb)`: anything that should start once the splash leaves (hero reveal, 3D fly-in, Lenis). |
 | `src/routes/__root.tsx` | HTML shell, theme init script, Lenis + GSAP ticker. |
 

@@ -16,7 +16,8 @@ const HEADER = 64;
 // It fades a few seconds after the line ends; pointing at the robot makes it say the line again.
 // Decorative: the same information is in the page, so screen readers skip it.
 // It sits on the scene's layer, behind the page, so anything that covers the robot covers its bubble too.
-// It only talks where the robot has space of its own: every section on wide screens, the intro on phones.
+// The bubble only shows where the robot has space of its own: every section on wide screens, the intro on phones.
+// Elsewhere on phones the faint robot still says its line, voice only, so the tour sounds the same everywhere.
 export function RobotBubble() {
   const ref = useRef<HTMLDivElement>(null);
   const [line, setLine] = useState("");
@@ -32,8 +33,9 @@ export function RobotBubble() {
     let hold = 0;
     let visible = false;
     let lastReplay = 0;
-
     let speakingNow = false;
+    // Whether the current stage's line has been heard, so the unlock click does not repeat a spoken line.
+    let voiced = false;
 
     const stop = () => {
       window.clearInterval(typer);
@@ -50,7 +52,31 @@ export function RobotBubble() {
       visible = false;
       setShown(false);
     };
+    // No room for a bubble: speak the line and move the mouth, nothing on screen.
+    const sayAloud = (index: number) => {
+      stop();
+      const text = robotLines[sections[index].id];
+      const end = () => {
+        if (!speakingNow) return;
+        speakingNow = false;
+        window.clearTimeout(hold);
+        robotStore.talking = false;
+        robotStore.speaking = false;
+      };
+      const spoke = voice.speak(text, { onWord: () => (robotStore.pulse = 1), onEnd: end });
+      voiced = spoke;
+      if (!spoke) return;
+      speakingNow = true;
+      robotStore.talking = true;
+      robotStore.speaking = true;
+      hold = window.setTimeout(end, text.length * 120 + 2500);
+    };
     const say = (index: number) => {
+      if (!robotStore.pose?.canTalk) {
+        if (visible) hide();
+        sayAloud(index);
+        return;
+      }
       stop();
       const text = robotLines[sections[index].id];
       setLine(text);
@@ -89,6 +115,7 @@ export function RobotBubble() {
         },
         onEnd: endSpeech,
       });
+      voiced = spoke;
       if (spoke) {
         speakingNow = true;
         speechDone = false;
@@ -145,7 +172,7 @@ export function RobotBubble() {
     };
 
     const onPose = (p: RobotPose) => {
-      const ok = p.settled && p.canTalk && !sceneStore.paused;
+      const ok = p.settled && !sceneStore.paused;
       if (!ok) {
         if (visible || stage !== -1) hide();
         stage = -1;
@@ -155,22 +182,24 @@ export function RobotBubble() {
         stage = p.stage;
         say(stage);
       }
+      if (visible && !p.canTalk) hide();
       if (visible) position(p);
     };
 
     // Pointing at the robot replays its line.
     const onPointer = (e: PointerEvent) => {
       const p = robotStore.pose;
-      if (!p || visible || stage < 0 || e.timeStamp - lastReplay < 1500) return;
+      if (!p || !p.canTalk || visible || stage < 0 || e.timeStamp - lastReplay < 1500) return;
       if (e.clientX >= p.x && e.clientX <= p.x + p.w && e.clientY >= p.y && e.clientY <= p.y + p.h) {
         lastReplay = e.timeStamp;
         say(stage);
       }
     };
 
-    // The first click or key press makes sound possible: say the line on screen again, out loud.
+    // The first click, tap or key press makes sound possible: say the current line again, out loud,
+    // unless its bubble has already faded.
     const offUnlock = voice.onUnlock(() => {
-      if (visible && stage >= 0) say(stage);
+      if (stage >= 0 && !voiced && (visible || !robotStore.pose?.canTalk)) say(stage);
     });
     const offPose = robotStore.subscribe(onPose);
     const offPause = sceneStore.subscribe((paused) => paused && hide());

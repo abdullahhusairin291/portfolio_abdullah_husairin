@@ -279,9 +279,9 @@ export const navSections = sections.filter(
 // What the robot says upon arriving at each section. Ensure each line is no longer than 70 characters,
 // so that the speech bubble remains two lines long.
 export const robotLines: Record<(typeof sections)[number]["id"], string> = {
-  top: "Hello, welcome to Abdullah Husairin's portfolio. Scroll down for more.",
+  top: "Hello, welcome to Abdullah Husairin portfolio. Scroll down for more.",
   about:
-    "I am a software engineer, a cum laude graduate from Ibn Khaldun University, Bogor.",
+    "I am a software engineer, a cum laude graduate from Ibn Khaldun University Bogor.",
   experience: "Over 2 years of professional experience as an IT developer.",
   work: "Here are some of the websites I have built throughout my career.",
   clients: "Some of the companies I have collaborated with me.",

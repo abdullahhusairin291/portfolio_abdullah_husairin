@@ -14,7 +14,8 @@ export type RobotPose = {
   w: number;
   h: number;
   side: Side;
-  // False where the head has no free space for a bubble (later sections on phones and tablets).
+  // False where the head has no free space for a bubble (later sections on phones and tablets);
+  // the robot then speaks its line without one.
   canTalk: boolean;
 };
 

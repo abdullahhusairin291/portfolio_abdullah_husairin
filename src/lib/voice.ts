@@ -47,18 +47,26 @@ export const voice = {
     enabled = localStorage.getItem(KEY) !== "off";
     pickVoice();
     window.speechSynthesis.addEventListener("voiceschanged", pickVoice);
-    const unlock = () => {
-      if (unlocked) return;
+    // Phones count a touch as permission only when the finger lifts (pointerup, touchend, click),
+    // not when it lands. iOS also wants the first utterance started inside that event: a silent one
+    // here lets every later line play from timers.
+    const events = ["pointerup", "touchend", "click", "keydown"] as const;
+    const unlock = (e: Event) => {
+      if (unlocked || !e.isTrusted) return;
       unlocked = true;
+      events.forEach((name) => window.removeEventListener(name, unlock, true));
       try {
         audio = new AudioContext();
+        void audio.resume();
       } catch {
         audio = null;
       }
+      const primer = new SpeechSynthesisUtterance(" ");
+      primer.volume = 0;
+      window.speechSynthesis.speak(primer);
       unlockListeners.forEach((l) => l());
     };
-    window.addEventListener("pointerdown", unlock, { capture: true, once: true });
-    window.addEventListener("keydown", unlock, { capture: true, once: true });
+    events.forEach((name) => window.addEventListener(name, unlock, true));
     listeners.forEach((l) => l(enabled));
   },
   get enabled() {
@@ -93,6 +101,8 @@ export const voice = {
     if (!voice.ready) return false;
     const synth = window.speechSynthesis;
     synth.cancel();
+    // Chrome on Android leaves the synth paused after the tab was in the background.
+    synth.resume();
     void audio?.resume();
     const u = new SpeechSynthesisUtterance(text);
     if (chosen) u.voice = chosen;
