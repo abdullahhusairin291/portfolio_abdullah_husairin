@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Tes suara</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 0; padding: 20px; max-width: 480px; }
+  button { display: block; width: 100%; min-height: 48px; margin: 10px 0; font: inherit; text-align: left; padding: 10px 14px; border: 1px solid #888; border-radius: 8px; background: #f4f4f4; color: #111; }
+  #info { font-size: 14px; color: #444; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Tes suara robot</h1>
+<p>Tekan satu per satu, tunggu sampai selesai, lalu catat mana yang kata terakhirnya ditarik panjang.</p>
+<div id="buttons"></div>
+<p id="info"></p>
+<script>
+  // Temporary page to find what stretches the last word on iPhone. Delete after testing.
+  const TEXT = "Hello, welcome to Abdullah Husairin portfolio. Scroll down for more.";
+  const tests = [
+    { label: "A. Pitch 1, kecepatan 1, tanpa blip", pitch: 1, rate: 1, blip: false },
+    { label: "B. Pitch 0.5, kecepatan 0.95, tanpa blip", pitch: 0.5, rate: 0.95, blip: false },
+    { label: "C. Pitch 1, kecepatan 1, dengan blip", pitch: 1, rate: 1, blip: true },
+    { label: "D. Pitch 0.5, kecepatan 0.95, dengan blip (seperti situs sekarang)", pitch: 0.5, rate: 0.95, blip: true },
+  ];
+  const NOVELTY = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Deranged|Good News|Hysterical|Jester|Organ|Pipe Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox)\b/i;
+  const PREFERRED = /^(Samantha|Daniel|Alex|Karen|Moira)/i;
+  const info = document.getElementById("info");
+  let audio = null;
+
+  function pickVoice() {
+    const voices = speechSynthesis.getVoices();
+    const en = voices.filter((v) => v.lang.toLowerCase().startsWith("en") && !NOVELTY.test(v.name));
+    const local = en.filter((v) => v.localService);
+    return local.find((v) => PREFERRED.test(v.name)) || local.find((v) => v.default) || local[0] || en[0] || null;
+  }
+
+  function blip() {
+    if (!audio) return;
+    const t = audio.currentTime;
+    const osc = audio.createOscillator();
+    const gain = audio.createGain();
+    osc.type = "square";
+    osc.frequency.setValueAtTime(420 + Math.random() * 520, t);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.035, t + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(t);
+    osc.stop(t + 0.07);
+  }
+
+  function run(test) {
+    speechSynthesis.cancel();
+    if (audio) { audio.close(); audio = null; }
+    if (test.blip) { audio = new AudioContext(); audio.resume(); }
+    const voice = pickVoice();
+    const u = new SpeechSynthesisUtterance(TEXT);
+    if (voice) { u.voice = voice; u.lang = voice.lang; }
+    u.pitch = test.pitch;
+    u.rate = test.rate;
+    u.onboundary = (e) => { if (test.blip && e.name === "word") blip(); };
+    u.onend = () => { if (audio) { audio.close(); audio = null; } };
+    info.textContent = "Suara: " + (voice ? voice.name + " (" + voice.lang + ")" : "default") + "\nTes: " + test.label;
+    speechSynthesis.speak(u);
+  }
+
+  const box = document.getElementById("buttons");
+  tests.forEach((t) => {
+    const b = document.createElement("button");
+    b.textContent = t.label;
+    b.addEventListener("click", () => run(t));
+    box.appendChild(b);
+  });
+  speechSynthesis.getVoices();
+  speechSynthesis.addEventListener("voiceschanged", () => {});
+</script>
+</body>
+</html>
