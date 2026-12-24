@@ -1,0 +1,116 @@
+// The robot's voice: the browser's own speech synthesis, pitched down, with a short electronic
+// blip on every word. Browsers only allow sound after the visitor has clicked, tapped or pressed a key,
+// so nothing speaks before that (the splash screen asks for the click). The header's Voice button
+// turns it off, and the choice is remembered.
+
+type Listener = (on: boolean) => void;
+type Speech = { onWord?: (end: number) => void; onEnd?: () => void };
+
+const KEY = "voice";
+const PITCH = 0.35;
+const RATE = 0.95;
+
+let enabled = true;
+let unlocked = false;
+let audio: AudioContext | null = null;
+let chosen: SpeechSynthesisVoice | null = null;
+const listeners = new Set<Listener>();
+const unlockListeners = new Set<() => void>();
+
+const supported = () => typeof window !== "undefined" && "speechSynthesis" in window;
+
+// A clear English voice, preferring one installed on the device: those follow the pitch setting and report word timing.
+function pickVoice() {
+  const voices = window.speechSynthesis.getVoices();
+  const english = voices.filter((v) => v.lang.toLowerCase().startsWith("en"));
+  chosen = english.find((v) => v.localService) ?? english[0] ?? voices[0] ?? null;
+}
+
+function blip(high = false) {
+  if (!audio) return;
+  const t = audio.currentTime;
+  const osc = audio.createOscillator();
+  const gain = audio.createGain();
+  osc.type = "square";
+  osc.frequency.setValueAtTime(high ? 1180 : 420 + Math.random() * 520, t);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(0.035, t + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+  osc.connect(gain).connect(audio.destination);
+  osc.start(t);
+  osc.stop(t + 0.07);
+}
+
+export const voice = {
+  init() {
+    if (!supported()) return;
+    enabled = localStorage.getItem(KEY) !== "off";
+    pickVoice();
+    window.speechSynthesis.addEventListener("voiceschanged", pickVoice);
+    const unlock = () => {
+      if (unlocked) return;
+      unlocked = true;
+      try {
+        audio = new AudioContext();
+      } catch {
+        audio = null;
+      }
+      unlockListeners.forEach((l) => l());
+    };
+    window.addEventListener("pointerdown", unlock, { capture: true, once: true });
+    window.addEventListener("keydown", unlock, { capture: true, once: true });
+    listeners.forEach((l) => l(enabled));
+  },
+  get enabled() {
+    return enabled;
+  },
+  get supported() {
+    return supported();
+  },
+  // True when speaking will actually make a sound.
+  get ready() {
+    return supported() && enabled && unlocked;
+  },
+  setEnabled(on: boolean) {
+    enabled = on;
+    localStorage.setItem(KEY, on ? "on" : "off");
+    if (!on) voice.stop();
+    listeners.forEach((l) => l(on));
+  },
+  subscribe(l: Listener) {
+    listeners.add(l);
+    return () => {
+      listeners.delete(l);
+    };
+  },
+  onUnlock(l: () => void) {
+    unlockListeners.add(l);
+    return () => {
+      unlockListeners.delete(l);
+    };
+  },
+  speak(text: string, { onWord, onEnd }: Speech = {}) {
+    if (!voice.ready) return false;
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    void audio?.resume();
+    const u = new SpeechSynthesisUtterance(text);
+    if (chosen) u.voice = chosen;
+    u.lang = chosen?.lang ?? "en-US";
+    u.pitch = PITCH;
+    u.rate = RATE;
+    u.onstart = () => blip(true);
+    u.onboundary = (e) => {
+      if (e.name !== "word") return;
+      blip();
+      onWord?.(e.charIndex + (e.charLength || text.slice(e.charIndex).search(/\s|$/)));
+    };
+    u.onend = () => onEnd?.();
+    u.onerror = () => onEnd?.();
+    synth.speak(u);
+    return true;
+  },
+  stop() {
+    if (supported()) window.speechSynthesis.cancel();
+  },
+};

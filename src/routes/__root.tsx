@@ -1,85 +1,99 @@
 import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router";
+import { useEffect } from "react";
+import Lenis from "lenis";
+import { gsap } from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Footer from "../components/Footer";
 import Header from "../components/Header";
+import { RobotBubble } from "../components/scene/RobotBubble";
+import { VoxelScene } from "../components/scene/VoxelScene";
+import { SplashScreen } from "../components/SplashScreen";
+import { afterSplash } from "#/lib/splash";
+import { voice } from "#/lib/voice";
+import { SITE_DESCRIPTION, SITE_TITLE } from "#/lib/site";
 import appCss from "../styles.css?url";
-import { useEffect, useState } from "react";
-import { SplashScreen } from "#/components/SplashScreen";
-import Lenis from "lenis";
-import { BackgroundCanvas } from "#/components/BackgroundCanvas";
 
-const THEME_INIT_SCRIPT = `(function(){try{var stored=window.localStorage.getItem('theme');var mode=(stored==='light'||stored==='dark'||stored==='auto')?stored:'auto';var prefersDark=window.matchMedia('(prefers-color-scheme: dark)').matches;var resolved=mode==='auto'?(prefersDark?'dark':'light'):mode;var root=document.documentElement;root.classList.remove('light','dark');root.classList.add(resolved);if(mode==='auto'){root.removeAttribute('data-theme')}else{root.setAttribute('data-theme',mode)}root.style.colorScheme=resolved;}catch(e){}})();`;
+gsap.registerPlugin(ScrollTrigger);
+
+declare global {
+  interface Window {
+    __lenis?: Lenis;
+  }
+}
+
+// Runs before paint: picks the stored theme or the OS one, flags motion so the hero can wait for its reveal,
+// and turns the splash screen on. The timeouts lift the splash and show the hero text even if the app script never runs.
+const INIT_SCRIPT = `(function(){try{var d=document.documentElement;var s=localStorage.getItem('theme');var t=(s==='light'||s==='dark')?s:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');d.classList.remove('light','dark');d.classList.add(t);d.style.colorScheme=t;if(!matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('motion','splash');setTimeout(function(){d.classList.remove('splash');d.classList.add('reveal-done')},6000)}}catch(e){}})();`;
 
 export const Route = createRootRoute({
   head: () => ({
     meta: [
-      {
-        charSet: "utf-8",
-      },
-      {
-        name: "viewport",
-        content: "width=device-width, initial-scale=1",
-      },
-      {
-        title: "Portfolio Abdullah Husairin",
-      },
+      { charSet: "utf-8" },
+      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { title: SITE_TITLE },
+      { name: "description", content: SITE_DESCRIPTION },
     ],
     links: [
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
       {
-        rel: "stylesheet",
-        href: appCss,
+        rel: "preconnect",
+        href: "https://fonts.gstatic.com",
+        crossOrigin: "anonymous",
       },
-      {
-        rel: "icon",
-        type: "image/jpeg",
-        href: "/my_logo.jpg",
-      },
+      { rel: "stylesheet", href: appCss },
+      { rel: "icon", type: "image/jpeg", href: "/my_logo.jpg" },
     ],
   }),
   shellComponent: RootDocument,
 });
 
 function RootDocument({ children }: { children: React.ReactNode }) {
-  const [splashDone, setSplashDone] = useState(false);
+  useEffect(() => voice.init(), []);
 
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
     const lenis = new Lenis({
-      duration: 1.2,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      smoothWheel: true,
+      duration: 1.1,
+      anchors: true,
+      allowNestedScroll: true,
     });
+    window.__lenis = lenis;
+    // The page stays put behind the splash screen.
+    lenis.stop();
+    const offSplash = afterSplash(() => lenis.start());
+    lenis.on("scroll", ScrollTrigger.update);
+    const raf = (time: number) => lenis.raf(time * 1000);
+    gsap.ticker.add(raf);
+    gsap.ticker.lagSmoothing(0);
 
-    function raf(time: number) {
-      lenis.raf(time);
-      requestAnimationFrame(raf);
-    }
-
-    requestAnimationFrame(raf);
-
-    return () => lenis.destroy();
+    return () => {
+      offSplash();
+      gsap.ticker.remove(raf);
+      lenis.destroy();
+      window.__lenis = undefined;
+    };
   }, []);
 
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: INIT_SCRIPT }} />
         <HeadContent />
       </head>
-      <body
-        className="font-sans antialiased wrap:anywhere selection:bg-[rgba(79,184,178,0.24)]"
-        style={{ transition: "background 0.8s ease" }}
-      >
-        <BackgroundCanvas />
-        {!splashDone && <SplashScreen onComplete={() => setSplashDone(true)} />}
-        <div
-          style={{
-            opacity: splashDone ? 1 : 0,
-            transition: "opacity 0.5s ease",
-          }}
+      <body className="font-sans text-ink antialiased">
+        <a
+          href="#main"
+          className="sr-only z-60 bg-signal px-4 py-3 font-semibold text-on-signal focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
         >
-          <Header />
-          {children}
-          <Footer />
-        </div>
+          Skip to content
+        </a>
+        <SplashScreen />
+        <VoxelScene />
+        <RobotBubble />
+        <Header />
+        {children}
+        <Footer />
         <Scripts />
       </body>
     </html>

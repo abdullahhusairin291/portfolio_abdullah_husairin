@@ -1,39 +1,116 @@
-@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap");
 @import "tailwindcss";
-@plugin "@tailwindcss/typography";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+  Palette: change a value here and both the page and the 3D scene follow.
+  The scene reads --color-ink and --color-signal at runtime.
+  Contrast for every pairing is listed in DESIGN.md.
+*/
 @theme {
-  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
-  --color-primary: #0f766e;
-  --color-primary-hover: #115e59;
+  --color-paper: #f6f4f1;
+  --color-ink: #111111;
+  --color-muted: #5a5752;
+  --color-line: #d9d5cf;
+  --color-signal: #d7000f;
+  --color-on-signal: #ffffff;
 
-  --color-bg: transparent;
-  --color-bg-soft: rgba(204, 236, 255, 0.45);
-
-  --color-text: #0f172a;
-  --color-text-muted: #475569;
-
-  --color-border: rgba(14, 165, 233, 0.2);
+  /* Client logos ship with white backgrounds, so they sit on a white plate in both themes. */
+  --color-plate: #ffffff;
+  --color-on-plate: #111111;
 }
 
 .dark {
-  --color-primary: #14b8a6;
-  --color-primary-hover: #0d9488;
-
-  --color-bg: transparent;
-  --color-bg-soft: rgba(30, 41, 59, 0.75);
-
-  --color-text: #f8fafc;
-  --color-text-muted: #94a3b8;
-
-  --color-border: #334155;
+  --color-paper: #0b0b0c;
+  --color-ink: #f6f4f1;
+  --color-muted: #a39f98;
+  --color-line: #2a2a2c;
+  --color-signal: #ff3b3b;
+  --color-on-signal: #0b0b0c;
 }
 
-html {
-  scroll-behavior: smooth;
+@layer base {
+  /* clip, not hidden: hidden would break position: sticky in the Experience section. */
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    overflow-x: clip;
+  }
+
+  body {
+    overflow-x: clip;
+    background: var(--color-paper);
+    transition: background-color 0.4s ease, color 0.4s ease;
+  }
+
+  ::selection {
+    background: var(--color-signal);
+    color: var(--color-on-signal);
+  }
+
+  a[href],
+  button:not(:disabled),
+  summary,
+  select,
+  label[for] {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-signal);
+    outline-offset: 3px;
+  }
 }
 
-body {
-  background: transparent;
+@utility font-display {
+  font-family: var(--font-sans);
+  font-stretch: 125%;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* The voxel: the site's one repeated mark, a solid square. */
+@utility voxel {
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+/* Hero lines stay hidden until GSAP reveals them; the inline script in __root shows them after 6s as a failsafe. */
+html.motion:not(.reveal-done) [data-reveal="load"] {
+  visibility: hidden;
+}
+
+/* No scrolling behind the splash screen. */
+html.splash {
+  overflow: hidden;
+}
+
+/* Lenis */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-stopped {
+  overflow: clip;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

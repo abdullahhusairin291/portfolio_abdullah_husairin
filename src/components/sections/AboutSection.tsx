@@ -1,271 +1,155 @@
-import { useEffect, useRef, useState } from "react";
-import { Github, Linkedin, Mail } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { about, profile } from "#/data/portfolio";
+import { prefersReducedMotion } from "#/lib/scene-store";
+import { SectionLabel } from "../ui/SectionLabel";
 
-gsap.registerPlugin(ScrollTrigger);
+const SPOT = 120;
 
-const stats = [
-  { value: 2, suffix: "+", label: "Years Experience" },
-  { value: 10, suffix: "+", label: "Projects Built" },
-  { value: 3, suffix: "+", label: "Tech Stacks" },
-];
-
-const socials = [
-  {
-    icon: Github,
-    href: "https://github.com/abdullahhusairin291",
-    label: "GitHub",
-  },
-  {
-    icon: Linkedin,
-    href: "https://www.linkedin.com/in/abdullah-husairin/",
-    label: "LinkedIn",
-  },
-  {
-    icon: Mail,
-    href: "mailto:husairin11@gmail.com",
-    label: "Email",
-  },
-];
-
-const CountUp = ({ target, suffix }: { target: number; suffix: string }) => {
-  const [count, setCount] = useState(0);
-  const ref = useRef<HTMLSpanElement>(null);
-  const triggered = useRef(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && !triggered.current) {
-          triggered.current = true;
-          let start = 0;
-          const duration = 1500;
-          const step = (timestamp: number) => {
-            if (!start) start = timestamp;
-            const progress = Math.min((timestamp - start) / duration, 1);
-            const eased = 1 - Math.pow(1 - progress, 3);
-            setCount(Math.floor(eased * target));
-            if (progress < 1) requestAnimationFrame(step);
-            else setCount(target);
-          };
-          requestAnimationFrame(step);
-        }
-      },
-      { threshold: 0.5 },
-    );
-
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [target]);
-
+export function AboutSection() {
   return (
-    <span ref={ref}>
-      {count}
-      {suffix}
-    </span>
-  );
-};
+    <section id="about" className="relative scroll-mt-16 py-24 sm:py-36">
+      <div className="mx-auto grid max-w-7xl gap-12 px-5 sm:px-8 lg:grid-cols-12 lg:gap-8">
+        <figure className="relative self-start lg:col-span-4">
+          <PhotoSpotlight />
+          <span
+            aria-hidden="true"
+            className="absolute -bottom-3 -right-3 h-12 w-12 bg-signal"
+          />
+        </figure>
 
-export const AboutSection = () => {
-  const sectionRef = useRef<HTMLElement>(null);
-  const badgeRef = useRef<HTMLParagraphElement>(null);
-  const headingRef = useRef<HTMLHeadingElement>(null);
-  const parasRef = useRef<HTMLParagraphElement[]>([]);
-  const statsRef = useRef<HTMLDivElement>(null);
-  const socialsRef = useRef<HTMLDivElement>(null);
-  const glowRef = useRef<HTMLDivElement>(null);
+        {/* Columns 5 and 6 stay empty on wide screens: the 3D robot stands in this gap. */}
+        <div
+          id="robot-about"
+          aria-hidden="true"
+          className="hidden h-px lg:col-span-2 lg:col-start-5 lg:block"
+        />
 
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        badgeRef.current,
-        { opacity: 0, x: -20 },
-        {
-          opacity: 1,
-          x: 0,
-          duration: 0.6,
-          ease: "power3.out",
-          scrollTrigger: {
-            trigger: badgeRef.current,
-            start: "top 85%",
-          },
-        },
-      );
-
-      gsap.fromTo(
-        headingRef.current,
-        { opacity: 0, y: 30 },
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.7,
-          ease: "power3.out",
-          scrollTrigger: {
-            trigger: headingRef.current,
-            start: "top 85%",
-          },
-        },
-      );
-
-      gsap.fromTo(
-        parasRef.current,
-        { opacity: 0, y: 24 },
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.6,
-          stagger: 0.15,
-          ease: "power3.out",
-          scrollTrigger: {
-            trigger: parasRef.current[0],
-            start: "top 85%",
-          },
-        },
-      );
-
-      gsap.fromTo(
-        statsRef.current,
-        { opacity: 0, y: 30, scale: 0.95 },
-        {
-          opacity: 1,
-          y: 0,
-          scale: 1,
-          duration: 0.7,
-          ease: "back.out(1.4)",
-          scrollTrigger: {
-            trigger: statsRef.current,
-            start: "top 88%",
-          },
-        },
-      );
-
-      gsap.fromTo(
-        socialsRef.current,
-        { opacity: 0, y: 20 },
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.6,
-          ease: "power3.out",
-          scrollTrigger: {
-            trigger: socialsRef.current,
-            start: "top 90%",
-          },
-        },
-      );
-
-      gsap.to(glowRef.current, {
-        y: -40,
-        ease: "none",
-        scrollTrigger: {
-          trigger: sectionRef.current,
-          start: "top bottom",
-          end: "bottom top",
-          scrub: true,
-        },
-      });
-    }, sectionRef);
-
-    return () => ctx.revert();
-  }, []);
-
-  return (
-    <section
-      ref={sectionRef}
-      id="about"
-      className="scroll-mt-24 mt-12 relative overflow-hidden rounded-4xl bg-bg-soft px-6 py-12 sm:px-10 sm:py-16"
-    >
-      <div
-        ref={glowRef}
-        className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-primary/10 blur-3xl"
-      />
-      <div className="pointer-events-none absolute -left-20 bottom-0 h-56 w-56 rounded-full bg-primary/5 blur-3xl" />
-
-      <p
-        ref={badgeRef}
-        className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-4 py-1.5 text-xs font-semibold tracking-widest text-primary uppercase"
-        style={{ opacity: 0 }}
-      >
-        <span className="inline-block h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />
-        About Me
-      </p>
-
-      <h2
-        ref={headingRef}
-        className="mb-8 text-3xl font-bold tracking-tight text-text sm:text-4xl"
-        style={{ opacity: 0 }}
-      >
-        Fullstack Developer &{" "}
-        <span className="text-primary">Digital Marketing</span>
-      </h2>
-
-      <div
-        ref={statsRef}
-        className="mb-10 grid grid-cols-3 gap-4 sm:gap-6"
-        style={{ opacity: 0 }}
-      >
-        {stats.map((stat, i) => (
-          <div
-            key={i}
-            className="group relative overflow-hidden rounded-2xl border border-border bg-bg px-4 py-5 text-center transition-all duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/10"
+        <div className="lg:col-span-6 lg:col-start-7 lg:pt-10">
+          <SectionLabel index={1}>About</SectionLabel>
+          <h2
+            data-reveal="scroll"
+            className="font-display mt-6 text-[clamp(2.25rem,5vw,4.25rem)] leading-[0.95] text-ink"
           >
-            <div className="pointer-events-none absolute inset-0 bg-linear-to-br from-primary/5 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-            <p className="text-2xl font-bold text-primary sm:text-3xl">
-              <CountUp target={stat.value} suffix={stat.suffix} />
-            </p>
-            <p className="mt-1 text-xs text-text-muted sm:text-sm">
-              {stat.label}
-            </p>
+            From the interface down to the database.
+          </h2>
+          <div className="mt-10 space-y-5 text-lg leading-relaxed text-ink">
+            {about.map((p) => (
+              <p key={p.slice(0, 24)}>{p}</p>
+            ))}
           </div>
-        ))}
-      </div>
-
-      <div className="space-y-5 text-base leading-relaxed text-text-muted sm:text-lg">
-        {[
-          "I am a Computer Science graduate (Cum Laude) from Universitas Ibn Khaldun Bogor with over 2 years of hands-on experience as a Fullstack Web Developer.",
-          "I specialize in building modern, high-performance web applications using React, Next.js, and Spring Boot. Experienced in developing complete solutions — from responsive frontends and RESTful APIs to backend systems and cloud deployments.",
-          "In addition to development, I also have strong experience in Digital Marketing, including content strategy, short-form video production, Meta Ads (Instagram & Facebook), and TikTok Ads — helping businesses grow their online presence and generate sales.",
-        ].map((text, i) => (
-          <p
-            key={i}
-            ref={(el) => {
-              if (el) parasRef.current[i] = el;
-            }}
-            style={{ opacity: 0 }}
-          >
-            {text}
-          </p>
-        ))}
-      </div>
-
-      <div
-        ref={socialsRef}
-        className="mt-10 flex items-center gap-3"
-        style={{ opacity: 0 }}
-      >
-        {socials.map(({ icon: Icon, href, label }) => (
-          <a
-            key={label}
-            href={href}
-            target={href.startsWith("http") ? "_blank" : undefined}
-            rel={href.startsWith("http") ? "noopener noreferrer" : undefined}
-            aria-label={label}
-            className="group relative flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-border bg-bg text-text transition-all duration-300 hover:-translate-y-1 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/20"
-          >
-            <span className="absolute inset-0 bg-primary opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-            <Icon
-              size={18}
-              className="relative z-10 transition-colors duration-300 group-hover:text-white"
-            />
-          </a>
-        ))}
-
-        <div className="ml-2 h-px flex-1 bg-linear-to-r from-border to-transparent" />
+          <ul className="mt-10 flex flex-wrap gap-x-6 gap-y-2 font-mono text-sm">
+            <li>
+              <a
+                className="inline-flex min-h-11 items-center text-ink underline underline-offset-4 hover:text-signal"
+                href={profile.github}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                GitHub<span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            </li>
+            <li>
+              <a
+                className="inline-flex min-h-11 items-center text-ink underline underline-offset-4 hover:text-signal"
+                href={profile.linkedin}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                LinkedIn<span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            </li>
+          </ul>
+        </div>
       </div>
     </section>
   );
-};
+}
+
+// The portrait stays black and white; a round spot of color follows the pointer over it.
+// Two copies of the same file (one download): the color copy on top is masked to a circle at the pointer.
+// On touch screens the spot appears where the finger lands and fades shortly after.
+function PhotoSpotlight() {
+  const frame = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    const reduced = prefersReducedMotion();
+    const d = reduced ? 0 : 0.35;
+    const toX = gsap.quickTo(el, "--x", { duration: d, ease: "power3.out", unit: "px" });
+    const toY = gsap.quickTo(el, "--y", { duration: d, ease: "power3.out", unit: "px" });
+    let fade = 0;
+
+    const at = (e: PointerEvent, jump: boolean) => {
+      const r = el.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+      if (jump) gsap.set(el, { "--x": `${x}px`, "--y": `${y}px` });
+      else {
+        toX(x);
+        toY(y);
+      }
+    };
+    const grow = () => gsap.to(el, { "--r": `${SPOT}px`, duration: reduced ? 0 : 0.45, ease: "power3.out", overwrite: "auto" });
+    const shrink = () => gsap.to(el, { "--r": "0px", duration: reduced ? 0 : 0.5, ease: "power3.inOut", overwrite: "auto" });
+
+    const enter = (e: PointerEvent) => {
+      window.clearTimeout(fade);
+      at(e, true);
+      grow();
+    };
+    const move = (e: PointerEvent) => at(e, false);
+    const leave = (e: PointerEvent) => {
+      if (e.pointerType === "mouse") shrink();
+      else fade = window.setTimeout(shrink, 1200);
+    };
+    const down = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") enter(e);
+    };
+
+    el.addEventListener("pointerenter", enter);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerleave", leave);
+    el.addEventListener("pointerup", leave);
+    el.addEventListener("pointerdown", down);
+    return () => {
+      window.clearTimeout(fade);
+      el.removeEventListener("pointerenter", enter);
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerleave", leave);
+      el.removeEventListener("pointerup", leave);
+      el.removeEventListener("pointerdown", down);
+    };
+  }, []);
+
+  const mask = "radial-gradient(circle at var(--x) var(--y), #000 calc(var(--r) * 0.72), transparent var(--r))";
+
+  return (
+    <div
+      ref={frame}
+      className="relative aspect-4/5 overflow-hidden bg-line [--r:0px] [--x:50%] [--y:40%]"
+    >
+      <img
+        src={profile.photo.src}
+        width={profile.photo.width}
+        height={profile.photo.height}
+        alt="Abdullah Husairin in a dark suit and black tie"
+        loading="lazy"
+        decoding="async"
+        className="h-full w-full object-cover grayscale"
+      />
+      <img
+        src={profile.photo.src}
+        width={profile.photo.width}
+        height={profile.photo.height}
+        alt=""
+        aria-hidden="true"
+        loading="lazy"
+        decoding="async"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+        style={{ maskImage: mask, WebkitMaskImage: mask }}
+      />
+    </div>
+  );
+}

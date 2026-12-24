@@ -1,67 +1,38 @@
 import { useEffect, useState } from "react";
-import { Sun, Moon, Monitor } from "lucide-react";
 
-type ThemeMode = "light" | "dark" | "auto";
+type Theme = "light" | "dark";
 
-function getInitialMode(): ThemeMode {
-  if (typeof window === "undefined") return "auto";
-
-  const stored = window.localStorage.getItem("theme");
-  if (stored === "light" || stored === "dark" || stored === "auto") {
-    return stored;
-  }
-
-  return "auto";
-}
-
-function applyThemeMode(mode: ThemeMode) {
-  const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const resolved = mode === "auto" ? (prefersDark ? "dark" : "light") : mode;
-
-  document.documentElement.classList.remove("light", "dark");
-  document.documentElement.classList.add(resolved);
-  document.documentElement.style.colorScheme = resolved;
-}
+const current = (): Theme =>
+  document.documentElement.classList.contains("dark") ? "dark" : "light";
 
 export default function ThemeToggle() {
-  const [mode, setMode] = useState<ThemeMode>("auto");
-  const [spin, setSpin] = useState(0);
+  const [theme, setTheme] = useState<Theme>("light");
 
-  useEffect(() => {
-    const initialMode = getInitialMode();
-    setMode(initialMode);
-    applyThemeMode(initialMode);
-  }, []);
+  useEffect(() => setTheme(current()), []);
 
-  function toggleMode() {
-    const nextMode: ThemeMode =
-      mode === "light" ? "dark" : mode === "dark" ? "auto" : "light";
+  const toggle = () => {
+    const next: Theme = theme === "dark" ? "light" : "dark";
+    const root = document.documentElement;
+    root.classList.remove("light", "dark");
+    root.classList.add(next);
+    root.style.colorScheme = next;
+    window.localStorage.setItem("theme", next);
+    setTheme(next);
+  };
 
-    setMode(nextMode);
-    applyThemeMode(nextMode);
-    window.localStorage.setItem("theme", nextMode);
-
-    setSpin((prev) => prev + 360);
-  }
-
-  const Icon = mode === "light" ? Sun : mode === "dark" ? Moon : Monitor;
+  const next = theme === "dark" ? "light" : "dark";
 
   return (
     <button
       type="button"
-      onClick={toggleMode}
-      className="flex items-center gap-2 rounded-full border border-border bg-bg px-4 py-2 text-sm font-medium text-text transition-colors duration-300 hover:border-primary hover:text-primary cursor-pointer"
+      onClick={toggle}
+      aria-label={`Switch to ${next} theme`}
+      className="inline-flex min-h-11 items-center gap-2 rounded-[2px] px-3 font-mono text-sm text-ink transition-colors hover:bg-ink hover:text-paper active:translate-y-px"
     >
-      <span
-        style={{ transform: `rotate(${spin}deg)` }}
-        className="inline-flex transition-transform duration-500 ease-in-out"
-      >
-        <Icon size={16} />
+      <span aria-hidden="true" className="relative inline-block h-3 w-3 border border-current">
+        <span className="absolute inset-y-0 left-0 w-1/2 bg-current" />
       </span>
-
-      <span className="hidden sm:inline">
-        {mode === "auto" ? "Auto" : mode === "dark" ? "Dark" : "Light"}
-      </span>
+      {theme === "dark" ? "Dark" : "Light"}
     </button>
   );
 }
